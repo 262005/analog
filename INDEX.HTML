@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ModSim — Analog Modulation Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c10;
+    --bg2: #10131a;
+    --bg3: #161b25;
+    --surface: #1c2230;
+    --surface2: #232b3a;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #e8ecf4;
+    --muted: #6b7a96;
+    --muted2: #8b9ab8;
+    --accent: #4f8ef7;
+    --accent2: #2d6ee0;
+    --green: #2ecc8a;
+    --orange: #f06a35;
+    --purple: #9b7ef8;
+    --yellow: #f5c842;
+    --pink: #f07ab8;
+    --teal: #38c8c8;
+    --font: 'Space Grotesk', sans-serif;
+    --mono: 'Space Mono', monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.6;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    height: 56px;
+    background: rgba(10,12,16,0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 2rem;
+  }
+  .nav-logo {
+    font-family: var(--mono); font-size: 15px; font-weight: 700;
+    letter-spacing: 0.02em; color: var(--text);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .nav-logo .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 8px var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .nav-links { display: flex; gap: 2rem; }
+  .nav-links a {
+    color: var(--muted2); font-size: 13px; text-decoration: none;
+    letter-spacing: 0.04em; text-transform: uppercase; font-weight: 500; transition: color .2s;
+  }
+  .nav-links a:hover { color: var(--text); }
+  .nav-badge {
+    font-family: var(--mono); font-size: 11px; padding: 3px 10px;
+    border: 1px solid var(--border2); border-radius: 20px;
+    color: var(--muted2); background: var(--surface);
+  }
+
+  .hero {
+    padding: 120px 2rem 60px; text-align: center;
+    position: relative; overflow: hidden;
+  }
+  .hero::before {
+    content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 700px; height: 300px;
+    background: radial-gradient(ellipse, rgba(79,142,247,0.10) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .hero-eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--accent);
+    border: 1px solid rgba(79,142,247,0.25); background: rgba(79,142,247,0.07);
+    padding: 5px 14px; border-radius: 20px; margin-bottom: 1.5rem;
+  }
+  .hero-eyebrow::before {
+    content: ''; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); flex-shrink: 0;
+  }
+  .hero h1 {
+    font-size: clamp(2.4rem, 5vw, 4rem); font-weight: 600;
+    letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 1rem; color: var(--text);
+  }
+  .hero h1 span { color: var(--accent); }
+  .hero p {
+    font-size: 1.05rem; color: var(--muted2); max-width: 540px;
+    margin: 0 auto 2.5rem; font-weight: 300; line-height: 1.7;
+  }
+  .hero-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .chip {
+    font-family: var(--mono); font-size: 12px; padding: 5px 14px; border-radius: 20px;
+    border: 1px solid var(--border2); color: var(--muted2); background: var(--surface);
+    cursor: pointer; transition: all .2s; user-select: none;
+  }
+  .chip:hover { color: var(--text); border-color: var(--accent); background: rgba(79,142,247,0.08); }
+  .chip.active { color: var(--accent); border-color: var(--accent); background: rgba(79,142,247,0.13); }
+
+  .simulator {
+    max-width: 1280px; margin: 0 auto; padding: 0 2rem 4rem;
+    display: grid; grid-template-columns: 300px 1fr; gap: 1.5rem; align-items: start;
+  }
+  .sidebar { position: sticky; top: 72px; display: flex; flex-direction: column; gap: 1rem; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .panel-header {
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--muted); font-weight: 500; font-family: var(--mono);
+  }
+  .panel-header .icon {
+    width: 18px; height: 18px; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center; font-size: 10px;
+  }
+  .panel-body { padding: 14px 16px; }
+  .ctrl-group { margin-bottom: 14px; }
+  .ctrl-group:last-child { margin-bottom: 0; }
+  .ctrl-label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .ctrl-label span { font-size: 12px; color: var(--muted2); }
+  .ctrl-label .val {
+    font-family: var(--mono); font-size: 12px; font-weight: 700;
+    color: var(--text); background: var(--bg3);
+    padding: 2px 8px; border-radius: 4px; min-width: 56px; text-align: right;
+  }
+  input[type=range] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 4px; border-radius: 2px; background: var(--bg3); outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: var(--accent); border: 2px solid var(--bg2);
+    transition: transform .15s, box-shadow .15s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); box-shadow: 0 0 10px var(--accent); }
+
+  .scheme-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .scheme-btn {
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    padding: 7px 4px; text-align: center;
+    border: 1px solid var(--border2); border-radius: 6px;
+    background: var(--bg3); color: var(--muted2); cursor: pointer;
+    transition: all .2s; letter-spacing: 0.02em;
+  }
+  .scheme-btn:hover { border-color: var(--muted); color: var(--text); }
+  .scheme-btn.active {
+    background: rgba(79,142,247,0.15); border-color: var(--accent); color: var(--accent);
+    box-shadow: 0 0 12px rgba(79,142,247,0.15);
+  }
+  .info-card { background: var(--bg3); border-radius: 8px; padding: 12px 14px; border: 1px solid var(--border); }
+  .info-card .formula {
+    font-family: var(--mono); font-size: 11px; color: var(--accent);
+    word-break: break-all; line-height: 1.6; margin-bottom: 8px;
+    padding-bottom: 8px; border-bottom: 1px solid var(--border);
+  }
+  .info-card .desc { font-size: 12px; color: var(--muted2); line-height: 1.6; }
+  .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .metric { background: var(--bg3); border-radius: 8px; padding: 10px 12px; border: 1px solid var(--border); }
+  .metric .m-label { font-size: 10px; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 3px; font-family: var(--mono); }
+  .metric .m-val { font-family: var(--mono); font-size: 16px; font-weight: 700; color: var(--text); }
+  .metric .m-unit { font-size: 10px; color: var(--muted); margin-left: 2px; }
+
+  .plot-area { display: flex; flex-direction: column; gap: 1rem; }
+  .plot-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .plot-title {
+    padding: 10px 16px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+  .plot-title .left { display: flex; align-items: center; gap: 8px; }
+  .plot-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .plot-title .name { font-size: 12px; font-weight: 500; color: var(--text); }
+  .plot-title .eq { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .plot-title .right { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  canvas.waveform { width: 100%; display: block; height: 90px; background: var(--bg2); }
+  .spectrum-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .spectrum-title {
+    padding: 10px 16px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+  .spectrum-title .left { display: flex; align-items: center; gap: 8px; }
+  .spectrum-title .name { font-size: 12px; font-weight: 500; color: var(--text); }
+  canvas.spectrum { width: 100%; display: block; height: 130px; background: var(--bg2); }
+
+  .theory { max-width: 1280px; margin: 0 auto 4rem; padding: 0 2rem; }
+  .section-head { display: flex; align-items: center; gap: 12px; margin-bottom: 1.5rem; }
+  .section-head h2 { font-size: 1.3rem; font-weight: 500; color: var(--text); }
+  .section-head .line { flex: 1; height: 1px; background: var(--border); }
+  .theory-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+  .theory-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem;
+    transition: border-color .2s, transform .2s; cursor: pointer;
+  }
+  .theory-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+  .theory-card.highlight { border-color: rgba(79,142,247,0.4); background: rgba(79,142,247,0.05); }
+  .tc-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .tc-badge {
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    padding: 3px 8px; border-radius: 4px; background: var(--bg3); border: 1px solid var(--border2);
+  }
+  .tc-title { font-size: 13px; font-weight: 500; color: var(--text); }
+  .tc-formula { font-family: var(--mono); font-size: 11px; color: var(--accent); margin-bottom: 8px; line-height: 1.6; }
+  .tc-desc { font-size: 12px; color: var(--muted2); line-height: 1.6; }
+  .tc-bw { font-family: var(--mono); font-size: 11px; color: var(--yellow); margin-top: 8px; }
+
+  footer {
+    border-top: 1px solid var(--border); padding: 2rem; text-align: center;
+    color: var(--muted); font-size: 12px; font-family: var(--mono);
+  }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo"><div class="dot"></div>ModSim</div>
+  <div class="nav-links"><a href="#simulator">Simulator</a><a href="#theory">Theory</a></div>
+  <div class="nav-badge">v1.0 · Analog</div>
+</nav>
+
+<section class="hero">
+  <div class="hero-eyebrow">Analog Communications · Signal Modulation</div>
+  <h1>Modulate. Visualize.<br><span>Understand.</span></h1>
+  <p>An interactive simulation of six analog modulation schemes. Tune your message and carrier signals, watch waveforms and spectra update in real time.</p>
+  <div class="hero-chips">
+    <div class="chip active" onclick="setScheme('AM',this)">AM</div>
+    <div class="chip" onclick="setScheme('DSB-SC',this)">DSB-SC</div>
+    <div class="chip" onclick="setScheme('FM',this)">FM</div>
+    <div class="chip" onclick="setScheme('PM',this)">PM</div>
+    <div class="chip" onclick="setScheme('SSB-SC',this)">SSB-SC</div>
+    <div class="chip" onclick="setScheme('VSB',this)">VSB</div>
+  </div>
+</section>
+
+<div class="simulator" id="simulator">
+  <div class="sidebar">
+    <div class="panel">
+      <div class="panel-header"><div class="icon" style="background:rgba(79,142,247,0.15)">📡</div>Message Signal</div>
+      <div class="panel-body">
+        <div class="ctrl-group">
+          <div class="ctrl-label"><span>Frequency f<sub>m</sub></span><div class="val" id="v-fm">5 Hz</div></div>
+          <input type="range" id="r-fm" min="1" max="20" value="5" step="1">
+        </div>
+        <div class="ctrl-group">
+          <div class="ctrl-label"><span>Amplitude A<sub>m</sub></span><div class="val" id="v-am">5</div></div>
+          <input type="range" id="r-am" min="1" max="10" value="5" step="1">
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><div class="icon" style="background:rgba(46,204,138,0.15)">🔊</div>Carrier Signal</div>
+      <div class="panel-body">
+        <div class="ctrl-group">
+          <div class="ctrl-label"><span>Frequency f<sub>c</sub></span><div class="val" id="v-fc">60 Hz</div></div>
+          <input type="range" id="r-fc" min="20" max="200" value="60" step="5">
+        </div>
+        <div class="ctrl-group">
+          <div class="ctrl-label"><span>Amplitude A<sub>c</sub></span><div class="val" id="v-ac">8</div></div>
+          <input type="range" id="r-ac" min="1" max="10" value="8" step="1">
+        </div>
+        <div class="ctrl-group">
+          <div class="ctrl-label"><span>Mod Index / Δf</span><div class="val" id="v-mi">5</div></div>
+          <input type="range" id="r-mi" min="1" max="20" value="5" step="1">
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><div class="icon" style="background:rgba(155,126,248,0.15)">⚙️</div>Scheme</div>
+      <div class="panel-body">
+        <div class="scheme-grid" id="scheme-grid">
+          <div class="scheme-btn active" onclick="setSchemeSidebar('AM',this)">AM</div>
+          <div class="scheme-btn" onclick="setSchemeSidebar('DSB-SC',this)">DSB-SC</div>
+          <div class="scheme-btn" onclick="setSchemeSidebar('FM',this)">FM</div>
+          <div class="scheme-btn" onclick="setSchemeSidebar('PM',this)">PM</div>
+          <div class="scheme-btn" onclick="setSchemeSidebar('SSB-SC',this)">SSB-SC</div>
+          <div class="scheme-btn" onclick="setSchemeSidebar('VSB',this)">VSB</div>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><div class="icon" style="background:rgba(240,106,53,0.15)">ℹ️</div>Current Scheme</div>
+      <div class="panel-body">
+        <div class="info-card">
+          <div class="formula" id="info-formula">s(t) = [Ac + Am·cos(2πfm·t)]·cos(2πfc·t)</div>
+          <div class="desc" id="info-desc">Carrier amplitude varies with message. Contains carrier plus upper and lower sidebands.</div>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><div class="icon" style="background:rgba(245,200,66,0.15)">📊</div>Signal Metrics</div>
+      <div class="panel-body">
+        <div class="metrics">
+          <div class="metric"><div class="m-label">Mod Index</div><div class="m-val" id="m-mi">0.63</div></div>
+          <div class="metric"><div class="m-label">Bandwidth</div><div class="m-val" id="m-bw">10<span class="m-unit"> Hz</span></div></div>
+          <div class="metric"><div class="m-label">fc / fm</div><div class="m-val" id="m-ratio">12</div></div>
+          <div class="metric"><div class="m-label">Sidebands</div><div class="m-val" id="m-sb">2</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="plot-area">
+    <div class="plot-card">
+      <div class="plot-title">
+        <div class="left"><div class="plot-dot" style="background:#4f8ef7"></div><div class="name">Message signal</div><div class="eq">m(t) = Am · cos(2πfm·t)</div></div>
+        <div class="right" id="msg-info">5 Hz · A=5</div>
+      </div>
+      <canvas class="waveform" id="c-msg" height="90"></canvas>
+    </div>
+    <div class="plot-card">
+      <div class="plot-title">
+        <div class="left"><div class="plot-dot" style="background:#2ecc8a"></div><div class="name">Carrier signal</div><div class="eq">c(t) = Ac · cos(2πfc·t)</div></div>
+        <div class="right" id="car-info">60 Hz · A=8</div>
+      </div>
+      <canvas class="waveform" id="c-car" height="90"></canvas>
+    </div>
+    <div class="plot-card" style="border-color:rgba(240,106,53,0.3)">
+      <div class="plot-title" style="background:rgba(240,106,53,0.04)">
+        <div class="left"><div class="plot-dot" style="background:#f06a35"></div><div class="name">Modulated output</div><div class="eq" id="mod-eq">s(t) — AM</div></div>
+        <div class="right" id="mod-info">AM</div>
+      </div>
+      <canvas class="waveform" id="c-mod" height="90" style="height:110px"></canvas>
+    </div>
+    <div class="spectrum-wrap">
+      <div class="spectrum-title">
+        <div class="left"><div class="plot-dot" style="background:#9b7ef8"></div><div class="name">Frequency spectrum  |S(f)|</div></div>
+        <div style="font-family:var(--mono);font-size:11px;color:var(--muted)" id="spec-bw">BW: 10 Hz</div>
+      </div>
+      <canvas class="spectrum" id="c-spec" height="130"></canvas>
+    </div>
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1rem 1.25rem;display:flex;align-items:center;gap:12px;">
+      <div style="width:36px;height:36px;border-radius:8px;background:rgba(56,200,200,0.1);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:18px;">〰</div>
+      <div>
+        <div style="font-size:13px;font-weight:500;color:var(--text);margin-bottom:3px" id="tip-title">AM — Amplitude Modulation</div>
+        <div style="font-size:12px;color:var(--muted2);line-height:1.6" id="tip-body">Envelopes track m(t). Over-modulation (μ > 1) causes distortion. Bandwidth is 2fm.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="theory" id="theory">
+  <div class="section-head"><h2>Modulation theory</h2><div class="line"></div></div>
+  <div class="theory-grid" id="theory-grid"></div>
+</section>
+
+<footer>ModSim · Analog Communication Simulator · Built with HTML, CSS &amp; Canvas API</footer>
+
+<script>
+let mode = 'AM';
+let p = { fm:5, am:5, fc:60, ac:8, mi:5 };
+
+const schemes = {
+  'AM':     { color:'#f06a35', formula:'s(t) = [Ac + Am·cos(2πfm·t)]·cos(2πfc·t)', desc:'Carrier amplitude varies with message. Contains carrier plus two sidebands. Simple envelope detection.', tip:'Envelopes track m(t). Over-modulation (μ > 1) causes distortion. Bandwidth is 2fm. Carrier power is wasted but demodulation is simple.', bw:'2·fm', sb:2 },
+  'DSB-SC': { color:'#f5c842', formula:'s(t) = Am·cos(2πfm·t)·cos(2πfc·t)', desc:'Carrier fully suppressed. Double sidebands retained. More power-efficient than AM; needs synchronous demodulation.', tip:'Carrier is suppressed — zero carrier power. Phase reversal at message zero crossings is visible. BW = 2fm, same as AM but no wasted carrier power.', bw:'2·fm', sb:2 },
+  'FM':     { color:'#2ecc8a', formula:'s(t) = Ac·cos(2πfc·t + 2π·kf·∫m(τ)dτ)', desc:'Instantaneous frequency deviates proportionally to message amplitude. Immune to amplitude noise. Carson bandwidth: BW ≈ 2(Δf + fm).', tip:'Increasing mod index spreads sidebands per Bessel coefficients. FM is noise-resistant — limiter removes AM noise. Wide deviation = high quality.', bw:'2(Δf + fm)', sb:'∞' },
+  'PM':     { color:'#38c8c8', formula:'s(t) = Ac·cos(2πfc·t + kp·m(t))', desc:'Instantaneous phase varies with message. Related to FM. Phase deviation kp·Am determines bandwidth via Carson\'s rule.', tip:'Phase changes track m(t) directly. A tone message gives sinusoidal phase, so sidebands match FM at same index.', bw:'2(Δφ + 1)·fm', sb:'∞' },
+  'SSB-SC': { color:'#9b7ef8', formula:'s(t) = Am·cos(2πfm·t)·cos(2πfc·t) ∓ mh(t)·sin(2πfc·t)', desc:'Single sideband via Hilbert transform. Carrier suppressed. Bandwidth halved vs DSB-SC. Used in HF voice and amateur radio.', tip:'Hilbert transform shifts all components 90°. USB retains fc+fm only. Most bandwidth-efficient linear scheme — ideal for voice HF channels.', bw:'fm', sb:1 },
+  'VSB':    { color:'#f07ab8', formula:'s(t) ≈ DSB·H_vsb(f)  [partial sideband filter]', desc:'Vestigial sideband: one full sideband plus a shaped vestige of the other. Used in broadcast TV (NTSC/PAL).', tip:'VSB filter lets low frequencies bleed through from both sidebands — avoids sharp filter cut-off. BW between SSB and DSB-SC. Classic NTSC/PAL TV waveform.', bw:'≈ 1.25·fm', sb:'1.5' }
+};
+
+const theoryGrid = document.getElementById('theory-grid');
+const names = { AM:'Amplitude Modulation', 'DSB-SC':'Double Sideband SC', FM:'Frequency Modulation', PM:'Phase Modulation', 'SSB-SC':'Single Sideband SC', VSB:'Vestigial Sideband' };
+Object.entries(schemes).forEach(([k,v]) => {
+  const d = document.createElement('div');
+  d.className = 'theory-card'; d.id = 'tc-'+k;
+  d.innerHTML = `<div class="tc-head"><div class="tc-badge" style="color:${v.color};border-color:${v.color}30;background:${v.color}10">${k}</div><div class="tc-title">${names[k]}</div></div><div class="tc-formula">${v.formula}</div><div class="tc-desc">${v.desc}</div><div class="tc-bw">BW ≈ ${v.bw}</div>`;
+  d.addEventListener('click', () => setScheme(k));
+  theoryGrid.appendChild(d);
+});
+
+function bind(rid,vid,suffix,key) {
+  const r = document.getElementById(rid), v = document.getElementById(vid);
+  r.addEventListener('input', () => { p[key] = +r.value; v.textContent = r.value+(suffix||''); render(); });
+}
+bind('r-fm','v-fm',' Hz','fm'); bind('r-am','v-am','','am');
+bind('r-fc','v-fc',' Hz','fc'); bind('r-ac','v-ac','','ac'); bind('r-mi','v-mi','','mi');
+
+function setScheme(m) {
+  mode = m;
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.textContent.trim()===m));
+  document.querySelectorAll('.scheme-btn').forEach(b => b.classList.toggle('active', b.textContent.trim()===m));
+  document.querySelectorAll('.theory-card').forEach(c => c.classList.remove('highlight'));
+  const tc = document.getElementById('tc-'+m); if(tc) tc.classList.add('highlight');
+  render();
+}
+function setSchemeSidebar(m) { setScheme(m); }
+
+function getCtx(id, h) {
+  const canvas = document.getElementById(id);
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.offsetWidth, H = h || canvas.offsetHeight || 90;
+  if(canvas.width !== W*dpr || canvas.height !== H*dpr) {
+    canvas.width = W*dpr; canvas.height = H*dpr;
+    canvas.style.height = H+'px'; canvas.getContext('2d').scale(dpr,dpr);
+  }
+  return { ctx: canvas.getContext('2d'), W, H };
+}
+
+function drawWave(id, data, color, h) {
+  const {ctx, W, H} = getCtx(id, h||90);
+  ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 0.5;
+  for(let g=1;g<4;g++) { ctx.beginPath(); ctx.moveTo(0,H*g/4); ctx.lineTo(W,H*g/4); ctx.stroke(); }
+  for(let g=1;g<6;g++) { ctx.beginPath(); ctx.moveTo(W*g/6,0); ctx.lineTo(W*g/6,H); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.moveTo(0,H/2); ctx.lineTo(W,H/2); ctx.stroke();
+  const mx = Math.max(...data.map(Math.abs), 0.001), sc = (H/2-8)/mx;
+  ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = 1.8; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  data.forEach((v,i) => { const x=(i/(data.length-1))*W, y=H/2-v*sc; i===0?ctx.moveTo(x,y):ctx.lineTo(x,y); });
+  ctx.stroke();
+  ctx.save();
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0, color+'30'); grad.addColorStop(1, 'transparent');
+  ctx.fillStyle = grad; ctx.globalAlpha = 0.4;
+  ctx.beginPath();
+  data.forEach((v,i) => { const x=(i/(data.length-1))*W, y=H/2-v*sc; i===0?ctx.moveTo(x,y):ctx.lineTo(x,y); });
+  ctx.lineTo(W,H/2); ctx.lineTo(0,H/2); ctx.closePath(); ctx.fill(); ctx.restore();
+}
+
+function drawSpectrum(lines) {
+  const {ctx, W, H} = getCtx('c-spec', 130);
+  ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 0.5;
+  for(let g=1;g<5;g++) { ctx.beginPath(); ctx.moveTo(0,H*g/5); ctx.lineTo(W,H*g/5); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.moveTo(0,H-14); ctx.lineTo(W,H-14); ctx.stroke();
+  const maxA = Math.max(...lines.map(l=>l[1]), 0.001), freqMax = 280, barH = H-24;
+  lines.forEach(([freq, amp]) => {
+    const x = Math.round((freq/freqMax)*W), h = Math.max(3,(amp/maxA)*barH), col = schemes[mode].color;
+    const grad = ctx.createLinearGradient(0,H-14-h,0,H-14);
+    grad.addColorStop(0, col); grad.addColorStop(1, col+'33');
+    ctx.fillStyle = grad; ctx.fillRect(x-2, H-14-h, 4, h);
+    ctx.strokeStyle = col+'80'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x,H-14-h); ctx.lineTo(x,H-14); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x,H-14-h,3,0,Math.PI*2); ctx.fillStyle=col; ctx.fill();
+    if(freq>3) { ctx.font='9px "Space Mono",monospace'; ctx.fillStyle='rgba(255,255,255,0.55)'; ctx.textAlign='center'; ctx.fillText(freq+'Hz',x,H-3); }
+  });
+}
+
+function hilbert(s) {
+  const N=s.length, im=new Array(N).fill(0);
+  for(let n=0;n<N;n++) for(let k=0;k<N;k++) im[n]+=s[k]*Math.sin(2*Math.PI*k*n/N)/N;
+  return im;
+}
+
+function generate() {
+  const {fm,am,ac,fc,mi}=p, N=600, T=3/fm, dt=T/N;
+  const msg=[],car=[],mod=[]; let phase=0;
+  for(let i=0;i<N;i++) {
+    const t=i*dt, m=am*Math.cos(2*Math.PI*fm*t), c=ac*Math.cos(2*Math.PI*fc*t);
+    msg.push(m); car.push(c);
+    let s;
+    switch(mode) {
+      case 'AM':     s=(ac+(mi/10)*am*Math.cos(2*Math.PI*fm*t))*Math.cos(2*Math.PI*fc*t); break;
+      case 'DSB-SC': s=m*Math.cos(2*Math.PI*fc*t); break;
+      case 'FM':     phase+=2*Math.PI*mi*m*dt; s=ac*Math.cos(2*Math.PI*fc*t+phase); break;
+      case 'PM':     s=ac*Math.cos(2*Math.PI*fc*t+(mi/10)*(m/am)); break;
+      case 'SSB-SC': s=m*Math.cos(2*Math.PI*fc*t); break;
+      case 'VSB':    s=(ac+0.7*m)*Math.cos(2*Math.PI*fc*t); break;
+      default:       s=c;
+    }
+    mod.push(s);
+  }
+  if(mode==='SSB-SC') {
+    const hilb=hilbert(msg);
+    for(let i=0;i<N;i++) { const t=i*dt; mod[i]=msg[i]*Math.cos(2*Math.PI*fc*t)-hilb[i]*Math.sin(2*Math.PI*fc*t); }
+  }
+  if(mode==='VSB') { for(let i=0;i<N;i++) mod[i]*=(i<N*0.5?1:Math.max(0,1-(i-N*0.5)/(N*0.15))); }
+  return {msg,car,mod};
+}
+
+function spectrumLines() {
+  const {fm,am,ac,fc,mi}=p;
+  switch(mode) {
+    case 'AM':     return [[fc,ac],[fc-fm,am*(mi/10)*0.5],[fc+fm,am*(mi/10)*0.5]];
+    case 'DSB-SC': return [[fc-fm,am*0.5],[fc+fm,am*0.5]];
+    case 'FM': { const l=[]; for(let n=-5;n<=5;n++){const f=fc+n*fm;if(f>0)l.push([f,ac*Math.max(0.05,1-Math.abs(n)*0.18)]);} return l; }
+    case 'PM': { const l=[]; for(let n=-4;n<=4;n++){const f=fc+n*fm;if(f>0)l.push([f,ac*Math.max(0.05,1-Math.abs(n)*0.22)]);} return l; }
+    case 'SSB-SC': return [[fc+fm,am]];
+    case 'VSB':    return [[fc-fm,am*0.15],[fc,ac*0.25],[fc+fm,am]];
+    default: return [];
+  }
+}
+
+function updateMetrics() {
+  const {fm,am,ac,fc,mi}=p;
+  const mu=(mi/10*am/ac).toFixed(2);
+  let bw;
+  switch(mode) {
+    case 'AM': case 'DSB-SC': bw=(2*fm)+''; break;
+    case 'FM': bw=(2*(mi+fm))+''; break;
+    case 'PM': bw=(2*(mi/10*am+1)*fm).toFixed(0); break;
+    case 'SSB-SC': bw=fm+''; break;
+    case 'VSB': bw=(fm*1.25).toFixed(1); break;
+    default: bw='-';
+  }
+  const sb={'AM':2,'DSB-SC':2,'FM':'∞','PM':'∞','SSB-SC':1,'VSB':'1.5'}[mode];
+  document.getElementById('m-mi').innerHTML=mu+'<span class="m-unit"></span>';
+  document.getElementById('m-bw').innerHTML=bw+'<span class="m-unit"> Hz</span>';
+  document.getElementById('m-ratio').innerHTML=(fc/fm).toFixed(1);
+  document.getElementById('m-sb').innerHTML=sb;
+  document.getElementById('spec-bw').textContent='BW: '+bw+' Hz';
+}
+
+function updateInfo() {
+  const s=schemes[mode];
+  document.getElementById('info-formula').textContent=s.formula;
+  document.getElementById('info-desc').textContent=s.desc;
+  document.getElementById('mod-eq').textContent='s(t) — '+mode;
+  document.getElementById('mod-info').textContent=mode;
+  document.getElementById('tip-title').textContent=mode+' — '+names[mode];
+  document.getElementById('tip-body').textContent=s.tip;
+  document.getElementById('msg-info').textContent=p.fm+' Hz · A='+p.am;
+  document.getElementById('car-info').textContent=p.fc+' Hz · A='+p.ac;
+}
+
+function render() {
+  const {msg,car,mod}=generate();
+  drawWave('c-msg',msg,'#4f8ef7',90);
+  drawWave('c-car',car,'#2ecc8a',90);
+  drawWave('c-mod',mod,schemes[mode].color,110);
+  drawSpectrum(spectrumLines());
+  updateMetrics(); updateInfo();
+}
+
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    ['c-msg','c-car','c-mod','c-spec'].forEach(id=>{const c=document.getElementById(id);c.width=0;c.height=0;});
+    render();
+  }, 100);
+});
+
+setScheme('AM');
+setTimeout(render, 120);
+</script>
+</body>
+</html>
